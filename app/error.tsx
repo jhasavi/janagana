@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 
 export default function RootSegmentError({
@@ -11,6 +12,7 @@ export default function RootSegmentError({
   reset: () => void;
 }) {
   useEffect(() => {
+    Sentry.captureException(error);
     console.error("ROOT_SEGMENT_CLIENT_ERROR", {
       message: error.message.slice(0, 200),
       digest: error.digest ?? null,

@@ -50,12 +50,24 @@ export function MarketingFooter() {
     <footer className="border-t border-border/70">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <p>© {new Date().getFullYear()} JanaGana. Membership and event software for nonprofits and small businesses.</p>
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {DEMO_URL ? (
             <Link href={DEMO_URL} className="hover:text-foreground">
               Book a demo
             </Link>
           ) : null}
+          <Link href="/pricing" className="hover:text-foreground">
+            Pricing
+          </Link>
+          <Link href="/privacy" className="hover:text-foreground">
+            Privacy
+          </Link>
+          <Link href="/terms" className="hover:text-foreground">
+            Terms
+          </Link>
+          <Link href="/security" className="hover:text-foreground">
+            Security
+          </Link>
           <Link href="/sign-in" className="hover:text-foreground">
             Sign in
           </Link>
