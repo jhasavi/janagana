@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Analytics } from "@/components/marketing/analytics";
 import { configuredAppUrl } from "@/lib/environment";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/marketing";
 import "./globals.css";
@@ -34,6 +35,7 @@ export default function RootLayout({
             {children}
             <Toaster position="top-right" />
           </ThemeProvider>
+          <Analytics />
         </body>
       </html>
     </ClerkProvider>
