@@ -1,15 +1,18 @@
-import type { Metadata } from "next";
 import { Check } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { PageShell } from "@/components/marketing/page-shell";
-import { DEMO_URL, SUPPORT_EMAIL } from "@/lib/marketing";
+import { FaqList } from "@/components/marketing/faq-list";
+import { JsonLd } from "@/components/marketing/json-ld";
+import { configuredAppUrl } from "@/lib/environment";
+import { TOP_FAQS } from "@/lib/faq";
+import { DEMO_URL, SUPPORT_EMAIL, pageMetadata } from "@/lib/marketing";
 
-export const metadata: Metadata = {
-  title: "Pricing",
+export const metadata = pageMetadata({
+  title: "Pricing: free, with no platform fee",
   description:
-    "JanaGana is free for community organizations: no platform fee and no pre-filled donor tips. Optional done-for-you setup and migration.",
-  alternates: { canonical: "/pricing" },
-};
+    "JanaGana is free for community organizations: no platform fee and no pre-filled donor tips. Optional done-for-you setup and migration from $199.",
+  path: "/pricing",
+});
 
 const FREE = [
   "Members, tiers, and Stripe subscriptions with renewals",
@@ -26,10 +29,34 @@ const SETUP = [
   { name: "Full migration", price: "$999", text: "Switching from Raklet, Join It, WildApricot, or Givebutter with history and a team walkthrough." },
 ];
 
+function pricingJsonLd() {
+  const url = configuredAppUrl();
+  const offer = (name: string, price: string, description: string) => ({
+    "@type": "Offer",
+    name,
+    price,
+    priceCurrency: "USD",
+    description,
+    url: `${url}/pricing`,
+  });
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: "JanaGana",
+    description: "Membership, event and donation software with a built-in CRM for community organizations.",
+    brand: { "@id": `${url}/#organization` },
+    offers: [
+      offer("Free", "0", "No monthly fee and no JanaGana platform fee. Stripe processing billed at cost."),
+      ...SETUP.map((tier) => offer(`${tier.name} setup (one-time)`, tier.price.replace("$", ""), tier.text)),
+    ],
+  };
+}
+
 export default function PricingPage() {
   const contact = SUPPORT_EMAIL ? `mailto:${SUPPORT_EMAIL}?subject=JanaGana%20setup` : DEMO_URL;
   return (
     <PageShell>
+      <JsonLd data={pricingJsonLd()} />
       <section className="mx-auto max-w-6xl px-6 py-14">
         <p className="jg-eyebrow">Pricing</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
@@ -76,6 +103,10 @@ export default function PricingPage() {
             <li>Donors are offered an optional contribution to JanaGana. It is never pre-selected, and the total is shown before payment.</li>
             <li>Pro features (broadcast email, custom domain, brand theming, advanced reports) are planned. Everything listed under Free stays free.</li>
           </ul>
+        </div>
+
+        <div className="mt-14 max-w-3xl">
+          <FaqList faqs={TOP_FAQS} heading="Pricing questions" />
         </div>
       </section>
     </PageShell>

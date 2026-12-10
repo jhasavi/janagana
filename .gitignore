@@ -55,3 +55,4 @@ tmp/
 
 # Real roster/contact exports — PII, never commit (use fixtures/ for synthetic data)
 data/*.csv
+.neon

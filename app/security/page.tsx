@@ -1,12 +1,11 @@
-import type { Metadata } from "next";
 import { LegalPage } from "@/components/marketing/page-shell";
-import { LEGAL_LAST_UPDATED } from "@/lib/marketing";
+import { LEGAL_LAST_UPDATED, pageMetadata } from "@/lib/marketing";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Security",
   description: "How JanaGana protects organization, member, and donor data.",
-  alternates: { canonical: "/security" },
-};
+  path: "/security",
+});
 
 export default function SecurityPage() {
   return (

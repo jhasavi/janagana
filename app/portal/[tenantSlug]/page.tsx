@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, CalendarDays, HeartHandshake, Mail, MapPin } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { listPublishedPortalEvents } from "@/lib/actions/public-portal";
+import { getTenantBySlug } from "@/lib/tenant";
 import { formatDate } from "@/lib/utils";
 
 interface Props {
@@ -191,7 +192,12 @@ function FeatureTile({
 
 export async function generateMetadata({ params }: Props) {
   const { tenantSlug } = await params;
+  const tenant = await getTenantBySlug(tenantSlug);
+  const name = tenant?.name ?? tenantSlug;
   return {
-    title: `${tenantSlug} — Community portal`,
+    title: { absolute: `${name}: membership, events and donations` },
+    description:
+      tenant?.publicTagline ?? `Join ${name}, register for upcoming events, and support the community online.`,
+    alternates: { canonical: `/portal/${tenantSlug}` },
   };
 }

@@ -3,7 +3,56 @@ import { ArrowRight, CalendarDays, MapPin, Ticket, UsersRound } from "lucide-rea
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { formatCents, formatDate } from "@/lib/utils";
+import { cache } from "react";
+import type { Metadata } from "next";
 import { getPublishedPortalEvent } from "@/lib/actions/public-portal";
+import { JsonLd } from "@/components/marketing/json-ld";
+import { publicPortalUrl } from "@/lib/environment";
+
+// Shared by generateMetadata and the page so the event is loaded once per request.
+const loadEvent = cache(getPublishedPortalEvent);
+
+type EventParams = { params: Promise<{ tenantSlug: string; eventSlug: string }> };
+
+export async function generateMetadata({ params }: EventParams): Promise<Metadata> {
+  const { tenantSlug, eventSlug } = await params;
+  const result = await loadEvent(tenantSlug, eventSlug);
+  if (!result.ok || !result.tenant || !result.data) return { robots: { index: false } };
+  const title = `${result.data.title} | ${result.tenant.name}`;
+  const description =
+    result.data.description?.slice(0, 160) ??
+    `${result.data.title}, hosted by ${result.tenant.name}. Details and registration.`;
+  const path = `/portal/${tenantSlug}/events/${eventSlug}`;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: "website", title, description, url: path },
+  };
+}
+
+function eventJsonLd(tenantSlug: string, event: { title: string; slug: string; description: string | null; startsAt: Date; location: string | null; priceCents: number }, organizer: string) {
+  const url = `${publicPortalUrl(tenantSlug)}/events/${event.slug}`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: event.title,
+    ...(event.description ? { description: event.description } : {}),
+    startDate: event.startsAt.toISOString(),
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    ...(event.location ? { location: { "@type": "Place", name: event.location, address: event.location } } : {}),
+    organizer: { "@type": "Organization", name: organizer, url: publicPortalUrl(tenantSlug) },
+    offers: {
+      "@type": "Offer",
+      url,
+      price: (event.priceCents / 100).toFixed(2),
+      priceCurrency: "USD",
+      availability: "https://schema.org/InStock",
+    },
+    url,
+  };
+}
 
 export default async function EventDetailPage({
   params,
@@ -11,7 +60,7 @@ export default async function EventDetailPage({
   params: Promise<{ tenantSlug: string; eventSlug: string }>;
 }) {
   const { tenantSlug, eventSlug } = await params;
-  const result = await getPublishedPortalEvent(tenantSlug, eventSlug);
+  const result = await loadEvent(tenantSlug, eventSlug);
 
   if (!result.ok || !result.tenant || !result.data) {
     notFound();
@@ -19,6 +68,7 @@ export default async function EventDetailPage({
 
   return (
     <section className="space-y-6">
+      <JsonLd data={eventJsonLd(tenantSlug, result.data, result.tenant.name)} />
       <Card className="overflow-hidden">
         <div className="jg-portal-hero jg-portal-gradient p-6 text-white sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/75">{result.tenant.name}</p>
