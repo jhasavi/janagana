@@ -1,12 +1,12 @@
 import { config as loadEnv } from "dotenv";
 import { PrismaClient } from "@prisma/client";
-import { registerPublicEvent } from "@/lib/actions/public-portal";
-import { updateRegistrationStatusForTenant } from "@/lib/actions/events";
+import { installOutboundFetchGuard } from "./lib/outbound-fetch-guard";
 
 loadEnv({ path: ".env" });
 loadEnv({ path: ".env.local", override: true });
 
 const prisma = new PrismaClient();
+const fetchGuard = installOutboundFetchGuard("Outbound HTTP is blocked during this test");
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -34,25 +34,6 @@ function parseDatabaseUrl(raw: string | undefined) {
   }
 }
 
-async function getClerkOrgCount() {
-  const key = process.env.CLERK_SECRET_KEY;
-  if (!key) {
-    throw new Error("CLERK_SECRET_KEY missing");
-  }
-
-  const response = await fetch("https://api.clerk.com/v1/organizations?limit=100", {
-    headers: { Authorization: `Bearer ${key}` },
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Clerk org fetch failed: status=${response.status} body=${body.slice(0, 200)}`);
-  }
-
-  const payload = await response.json();
-  return Array.isArray(payload) ? payload.length : Array.isArray(payload.data) ? payload.data.length : 0;
-}
-
 async function main() {
   if (process.env.NODE_ENV === "production") {
     throw new Error("Refusing to run with NODE_ENV=production");
@@ -69,7 +50,8 @@ async function main() {
   const eventASlug = `${marker}-event-a`;
   const eventBSlug = `${marker}-event-b`;
 
-  const clerkOrgCountBefore = await getClerkOrgCount();
+  const { registerPublicEvent } = await import("@/lib/actions/public-portal");
+  const { updateRegistrationStatusForTenant } = await import("@/lib/actions/events");
 
   const tenantA = await prisma.tenant.create({
     data: {
@@ -243,8 +225,10 @@ async function main() {
   });
   assert(registrationAuditCount >= 3, "Registration status updates must write audit logs");
 
-  const clerkOrgCountAfter = await getClerkOrgCount();
-  assert(clerkOrgCountAfter === clerkOrgCountBefore, "Public registration must not create Clerk organizations");
+  assert(
+    fetchGuard.clerkAttempts().length === 0,
+    `Registration operations must not call Clerk or create Clerk organizations; attempted: ${fetchGuard.clerkAttempts().join(", ")}`,
+  );
 
   console.log("Registration operation checks passed:");
   console.log("- Capacity enforcement blocks new registration when full");
@@ -252,7 +236,7 @@ async function main() {
   console.log("- Cancel operation frees capacity for next registrant");
   console.log("- Admin can cancel and later confirm a canceled registration");
   console.log("- Cross-tenant cancel is blocked");
-  console.log(`- Clerk org count unchanged: ${clerkOrgCountBefore}`);
+  console.log("- No Clerk requests (no Clerk organizations created)");
 
   await prisma.eventRegistration.deleteMany({ where: { tenantId: { in: [tenantA.id, tenantB.id] } } });
   await prisma.auditLog.deleteMany({ where: { tenantId: { in: [tenantA.id, tenantB.id] } } });
@@ -268,5 +252,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
+    fetchGuard.restore();
     await prisma.$disconnect();
   });

@@ -1,11 +1,12 @@
 import { config as loadEnv } from "dotenv";
 import { PrismaClient } from "@prisma/client";
-import { capturePublicLead } from "@/lib/actions/public-portal";
+import { installOutboundFetchGuard } from "./lib/outbound-fetch-guard";
 
 loadEnv({ path: ".env" });
 loadEnv({ path: ".env.local", override: true });
 
 const prisma = new PrismaClient();
+const fetchGuard = installOutboundFetchGuard("Lead capture must not make outbound HTTP requests or create Clerk organizations");
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -33,25 +34,6 @@ function parseDatabaseUrl(raw: string | undefined) {
   }
 }
 
-async function getClerkOrgCount() {
-  const key = process.env.CLERK_SECRET_KEY;
-  if (!key) {
-    throw new Error("CLERK_SECRET_KEY missing");
-  }
-
-  const response = await fetch("https://api.clerk.com/v1/organizations?limit=100", {
-    headers: { Authorization: `Bearer ${key}` },
-  });
-
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Clerk org fetch failed: status=${response.status} body=${body.slice(0, 200)}`);
-  }
-
-  const payload = await response.json();
-  return Array.isArray(payload) ? payload.length : Array.isArray(payload.data) ? payload.data.length : 0;
-}
-
 async function main() {
   if (process.env.NODE_ENV === "production") {
     throw new Error("Refusing to run with NODE_ENV=production");
@@ -65,7 +47,7 @@ async function main() {
   const marker = `lead-capture-${Date.now().toString(36)}`;
   const tenantSlug = `${marker}-tenant`;
 
-  const clerkOrgCountBefore = await getClerkOrgCount();
+  const { capturePublicLead } = await import("@/lib/actions/public-portal");
 
   const tenant = await prisma.tenant.create({
     data: {
@@ -129,14 +111,16 @@ async function main() {
   });
   assert(auditCount >= 2, "Lead capture should write audit rows");
 
-  const clerkOrgCountAfter = await getClerkOrgCount();
-  assert(clerkOrgCountAfter === clerkOrgCountBefore, "Lead capture must not create Clerk organizations");
+  assert(
+    fetchGuard.attempts().length === 0,
+    `Lead capture must not make outbound HTTP requests or create Clerk organizations; attempted: ${fetchGuard.attempts().join(", ")}`,
+  );
 
   console.log("Lead capture checks passed:");
   console.log("- Newsletter capture creates tenant-scoped contact");
   console.log("- Investment analysis capture updates existing contact type");
   console.log("- Unknown tenant slug fails cleanly");
-  console.log(`- Clerk org count unchanged: ${clerkOrgCountBefore}`);
+  console.log("- No outbound HTTP requests (including Clerk organization creation)");
 
   await prisma.auditLog.deleteMany({ where: { tenantId: tenant.id } });
   await prisma.eventRegistration.deleteMany({ where: { tenantId: tenant.id } });
@@ -154,5 +138,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
+    fetchGuard.restore();
     await prisma.$disconnect();
   });
