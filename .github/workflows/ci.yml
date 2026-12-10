@@ -27,8 +27,12 @@ jobs:
     env:
       DATABASE_URL: postgresql://janagana:janagana@localhost:5432/janagana_v3?schema=public
       NEXT_PUBLIC_APP_URL: http://localhost:3020
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci_placeholder
-      CLERK_SECRET_KEY: sk_test_ci_placeholder
+      # Fake Clerk keys, not real credentials. The publishable key must be well-formed or
+      # Clerk middleware throws before any page renders. It decodes to a non-existent
+      # production-instance domain ("clerk.ci-placeholder.invalid$"); a test-instance key
+      # would redirect every browser page load to Clerk's dev handshake and break e2e tests.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuY2ktcGxhY2Vob2xkZXIuaW52YWxpZCQ
+      CLERK_SECRET_KEY: sk_live_ci_placeholder
       CLERK_WEBHOOK_SECRET: whsec_ci_placeholder
     steps:
       - name: Checkout
