@@ -65,5 +65,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
       - name: Quick release gates (DB + scripts)
         run: npm run gate:quick
