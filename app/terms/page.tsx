@@ -1,12 +1,11 @@
-import type { Metadata } from "next";
 import { LegalPage } from "@/components/marketing/page-shell";
-import { LEGAL_LAST_UPDATED } from "@/lib/marketing";
+import { LEGAL_LAST_UPDATED, pageMetadata } from "@/lib/marketing";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Terms of Service",
   description: "The terms that apply when your organization uses JanaGana.",
-  alternates: { canonical: "/terms" },
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

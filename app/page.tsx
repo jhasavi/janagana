@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveTenantForDashboard } from "@/lib/tenant";
 import { redirectForZeroTenantAccess } from "@/lib/tenant/onboarding-redirect";
 import { LandingPage } from "@/components/marketing/landing-page";
+import { SITE_DESCRIPTION, SITE_TITLE, pageMetadata } from "@/lib/marketing";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
+export const metadata = {
+  ...pageMetadata({ title: `${SITE_TITLE} | JanaGana`, description: SITE_DESCRIPTION, path: "/" }),
+  title: { absolute: `${SITE_TITLE} | JanaGana` },
 };
 
 export default async function HomePage() {

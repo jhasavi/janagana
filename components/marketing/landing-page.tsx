@@ -10,6 +10,12 @@ import {
 } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { MarketingFooter, MarketingNav } from "@/components/marketing/marketing-nav";
+import Link from "next/link";
+import { FaqList } from "@/components/marketing/faq-list";
+import { JsonLd } from "@/components/marketing/json-ld";
+import { COMPARISONS } from "@/lib/comparisons";
+import { configuredAppUrl } from "@/lib/environment";
+import { TOP_FAQS } from "@/lib/faq";
 import { DEMO_URL, SITE_DESCRIPTION } from "@/lib/marketing";
 
 const FEATURES = [
@@ -69,16 +75,23 @@ const COMPARISON = [
   },
 ];
 
-const JSON_LD = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "JanaGana",
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
-  description: SITE_DESCRIPTION,
-  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-  featureList: FEATURES.map((feature) => feature.title),
-};
+function softwareJsonLd() {
+  const url = configuredAppUrl();
+  return {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "JanaGana",
+    url,
+    image: `${url}/opengraph-image`,
+    applicationCategory: "BusinessApplication",
+    applicationSubCategory: "Membership management software",
+    operatingSystem: "Web",
+    description: SITE_DESCRIPTION,
+    publisher: { "@id": `${url}/#organization` },
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD", url: `${url}/pricing` },
+    featureList: FEATURES.map((feature) => feature.title),
+  };
+}
 
 export function LandingPage() {
   return (
@@ -86,7 +99,7 @@ export function LandingPage() {
       <MarketingNav />
 
       <main id="main" className="flex-1">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
+        <JsonLd data={softwareJsonLd()} />
         <section className="mx-auto max-w-6xl px-6 pb-16 pt-14 sm:pt-20">
           <div className="jg-portal-hero">
             <div className="jg-portal-gradient p-8 text-white sm:p-12 lg:p-16">
@@ -174,6 +187,20 @@ export function LandingPage() {
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
             Competitor details come from their public websites, checked October 2026.
+          </p>
+          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {COMPARISONS.map((c) => (
+              <Link key={c.slug} href={`/vs/${c.slug}`} className="font-semibold text-primary hover:underline">
+                JanaGana vs {c.name}
+              </Link>
+            ))}
+          </p>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-6 pb-16">
+          <FaqList faqs={TOP_FAQS} />
+          <p className="mt-4 text-sm">
+            <Link href="/faq" className="font-semibold text-primary hover:underline">All questions</Link>
           </p>
         </section>
 
