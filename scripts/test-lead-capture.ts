@@ -1,12 +1,12 @@
 import { config as loadEnv } from "dotenv";
 import { PrismaClient } from "@prisma/client";
+import { installOutboundFetchGuard } from "./lib/outbound-fetch-guard";
 
 loadEnv({ path: ".env" });
 loadEnv({ path: ".env.local", override: true });
 
 const prisma = new PrismaClient();
-const originalFetch = globalThis.fetch;
-let outboundFetchAttempts = 0;
+const fetchGuard = installOutboundFetchGuard("Lead capture must not make outbound HTTP requests or create Clerk organizations");
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -47,12 +47,6 @@ async function main() {
   const marker = `lead-capture-${Date.now().toString(36)}`;
   const tenantSlug = `${marker}-tenant`;
 
-  // Install before loading the action so clients that capture fetch also use the guard.
-  // Count attempts even if the action catches the error.
-  globalThis.fetch = async () => {
-    outboundFetchAttempts += 1;
-    throw new Error("Lead capture must not make outbound HTTP requests or create Clerk organizations");
-  };
   const { capturePublicLead } = await import("@/lib/actions/public-portal");
 
   const tenant = await prisma.tenant.create({
@@ -117,7 +111,10 @@ async function main() {
   });
   assert(auditCount >= 2, "Lead capture should write audit rows");
 
-  assert(outboundFetchAttempts === 0, "Lead capture must not make outbound HTTP requests or create Clerk organizations");
+  assert(
+    fetchGuard.attempts().length === 0,
+    `Lead capture must not make outbound HTTP requests or create Clerk organizations; attempted: ${fetchGuard.attempts().join(", ")}`,
+  );
 
   console.log("Lead capture checks passed:");
   console.log("- Newsletter capture creates tenant-scoped contact");
@@ -141,6 +138,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    globalThis.fetch = originalFetch;
+    fetchGuard.restore();
     await prisma.$disconnect();
   });
